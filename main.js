@@ -34,7 +34,7 @@ const decode=(s,T)=>new T(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer)
 function interp(keys,v,f){let i=1;while(i<keys.length-1&&keys[i]<v)i++;return mix(f(i-1),f(i),clamp((v-keys[i-1])/(keys[i]-keys[i-1])))}
 async function run(){
  if(!gl)throw Error('請啟用 WebGL')
- let {model:m,bytes,payloadBase}=parseK2DBundle(await (await fetch('Ren.k2d?v=3')).arrayBuffer()),r=m.sahua,palette=Object.keys(r.bones)
+ let {model:m,bytes,payloadBase}=parseK2DBundle(await (await fetch('Ren.k2d?v=4')).arrayBuffer()),r=m.sahua,palette=Object.keys(r.bones)
  const prog=gl.createProgram()
  for(let [type,src] of [[gl.VERTEX_SHADER,'attribute vec2 pos,uv; varying vec2 v; void main(){v=uv;gl_Position=vec4((pos-vec2(775.,798.))/vec2(724.,-724.),0.,1.);}'],[gl.FRAGMENT_SHADER,'precision mediump float;varying vec2 v; uniform sampler2D tex;uniform float alpha;void main(){vec4 col=texture2D(tex,v);gl_FragColor=alpha<0.?vec4(0.04,0.5,0.4,0.6):col*alpha;}']]){
  let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(prog,s)
@@ -65,7 +65,7 @@ async function run(){
  function bind(key,buf){gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.enableVertexAttribArray(key);gl.vertexAttribPointer(key,2,gl.FLOAT,false,0,0)}
  let last=0,tilt=0,velocity=0,arm=0,surprise=0,gesture=2,open=0,brow=0,form=0,blink=0,wink=0
  function frame(ms){
- let t=ms/1000,dt=Math.min(.04,t-last),ease=1-Math.exp(-dt*12),age=t-start;last=t
+ let t=ms/1000,dt=Math.max(0,Math.min(.04,t-last)),ease=1-Math.exp(-dt*12),age=t-start;last=t
  if(demo<ms)demo=0
  let audio=demo?clamp(.34+.3*sin(t*15)+.24*sin(t*23)):0
  if(an){an.getFloatTimeDomainData(data);let sum=0;for(let v of data)sum+=v*v;audio=clamp((Math.sqrt(sum/data.length)-.008)*10)}
@@ -80,7 +80,10 @@ async function run(){
  arm+=Math.sign(target-arm)*Math.min(Math.abs(target-arm),dt*2.15)
  let raise=arm*arm*(3-2*arm)
  let breath=sin(t*1.65),dx=7*sin(t*.83)+x*10,dy=-10*breath,roll=m.headRestRoll*Math.PI/180+.023*sin(t*1.1)+.065*x+.055*arm
- let hx=dx+13*x,hy=dy+12*y
+ // A single rigid nod transform shared by skull, hair roots and facial features.
+ // Keep the torso and neck on their independent breathing transform.
+ let hx=dx+13*x+11*nod,hy=dy+12*y+36*nod
+ roll-=.048*nod
  velocity+=((roll+.29-tilt)*95-velocity*11)*dt;tilt+=velocity*dt
  let wind=$('#physics').checked?((tilt-roll-.29)*.65+.012*sin(t*2.5)):0
  let bones=new Map()
@@ -91,13 +94,13 @@ async function run(){
  bone('shoulder',dx-14*arm,dy-12*arm,arm*.026);bone('left',dx,dy,wind*.35)
  // A rigid forearm swings around the elbow. The palm follows the cuff and flexes at the wrist.
  let wave=gesture===2?sin(age*5.1)*raise*clamp((age-.42)*3):0
- let theta=1.54*(1-raise)+raise*(gesture===2?.065:.116)+wave*.048
+ let theta=1.54*(1-raise)+raise*(gesture===2?.088:.116)+wave*.048
   let [ex,ey]=r.bones.elbow,[wx,wy]=r.bones.wrist
  let lift=dy*.65+205*(1-raise)
  bone('elbow',dx,lift,theta)
  const rotatePoint=(x,y)=>[dx+(x-ex)*(cos(theta)-1)-(y-ey)*sin(theta),lift+(x-ex)*sin(theta)+(y-ey)*(cos(theta)-1)]
  bone('wrist',...rotatePoint(wx,wy),theta)
- bone('palm',...rotatePoint(...r.bones.palm),theta-.15+.168*wave)
+ bone('palm',...rotatePoint(...r.bones.palm),theta-.135+.145*wave)
   gl.clear(gl.COLOR_BUFFER_BIT)
  for(let l of parts){
  let n=l.name,alpha=1,work=l.work
@@ -128,21 +131,12 @@ async function run(){
  if(n.startsWith('lid')){alpha=closed;v-=blink*form*32*Math.sin(Math.PI*(u-l.x)/l.w)}
 
  if(n.startsWith('眉'))v+=brow*.86+side*(u-l.x-l.w/2)*Math.min(0,form)*.13+surprise*side*(u-l.x-l.w/2)*.31
+ if(n==='首')u-=nod*26*clamp((u-900)/105)*clamp((1075-u)/35)*clamp((794-v)/80)
  if(n==='腕R')u+=14+raise*clamp((v-1090)/390)*Math.max(0,365-u)*.42
  if(n==='上衣'&&u<480)u-=16*(480-u)/100
  if(n==='前髪')u+=wind*95*sin(u*.035)*clamp((v-310)/140)
  if(n==="腕R"||n==="上衣"||n==="腕2L")v+=Math.max(0,v-1440)*.29
  work[i]=u;work[i+1]=v
- }
- // Pitch about the ear line. Forehead, nose and jaw project at different depths.
- if(nod>0&&!/^(首|上衣|腕|wave|peace|sleeve)/.test(n)){
- const pitch=nod*.38,anchor=532,ear=n.includes('耳')
- for(let i=0;i<work.length;i+=2){
- let u=work[i],v=work[i+1],z=ear?0:Math.max(0,1-((u-838)/320)**2-((v-495)/455)**2)
- let depth=208*z+55*clamp((v-535)/300)+(n==='鼻'?12:0)
- work[i+1]=anchor+(v-anchor)*cos(pitch)+depth*sin(pitch)
- work[i]=u-15*nod*z
- }
  }
  skinMeshVertices(work,l.weights,palette,bones,l.out,l.cache)
  gl.bindTexture(gl.TEXTURE_2D,l.tex);bind(uv,l.ub);bind(pos,l.pb);gl.bufferData(gl.ARRAY_BUFFER,l.out,gl.DYNAMIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,l.ib);gl.uniform1f(loc,alpha);gl.drawElements(gl.TRIANGLES,l.idx.length,gl.UNSIGNED_SHORT,0)

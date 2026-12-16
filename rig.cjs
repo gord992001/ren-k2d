@@ -2,6 +2,10 @@ const fs=require('fs'),b=fs.readFileSync('Ren-forge.k2d'),i=b.readUInt32LE(4)+8,
 const bones={root:[768,1536],chest:[800,1160],neck:[900,986],head:[f.chinX,f.y0+f.R.length],hair:[885,263],shoulder:[365,1130],elbow:[211,1645],wrist:[328,1030],palm:[328,980],left:[1365,1100]}
 const extra=[b.subarray(i)],parts=[]
 for(let [name,x,y,w,h] of [['wave',202,572,322,470],['peace',227,572,214,470],['sleeve',114,992,385,891],['wideR',671,499,130,84],['wideL',852,499,150,84],['gasp',744,686,166,94],['inkR',646,496,180,90],['inkL',838,496,180,90],['lidR',683,526,107,42],['lidL',867,526,120,42]]){
+ if(name==='wave'||name==='peace'){
+  const [wx,wy]=bones.wrist, scale=1.22
+  x=wx+(x-wx)*scale;y=wy+(y-wy)*scale;w*=scale;h*=scale
+ }
  let png=fs.readFileSync('docs/'+(name.startsWith('lid')?'lid':name)+'.png')
  parts.push({name,x,y,w,h,off:extra.reduce((a,v)=>a+v.length,0),len:png.length});extra.push(png)
 }
