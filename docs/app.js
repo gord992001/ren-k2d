@@ -2187,7 +2187,7 @@ fn fs_post_hdr(in: POut) -> PostResult {
     }
     let last = 0, tilt = 0, velocity = 0, arm = 0, surprise = 0, gesture = 2, open = 0, brow = 0, form = 0, blink = 0, wink = 0;
     function frame(ms) {
-      let t = ms / 1e3, dt = Math.max(0, Math.min(0.04, t - last)), ease = 1 - Math.exp(-dt * 12), age = t - start;
+      let t = ms / 1e3, dt = Math.max(0, Math.min(0.04, t - last)), ease = 1 - Math.exp(-dt * 12), age = Math.max(0, t - start);
       last = t;
       if (demo < ms) demo = 0;
       let audio = demo ? clamp2(0.34 + 0.3 * sin(t * 15) + 0.24 * sin(t * 23)) : 0;
@@ -2215,6 +2215,10 @@ fn fs_post_hdr(in: POut) -> PostResult {
       let breath = sin(t * 1.65), dx = 7 * sin(t * 0.83) + x * 10, dy = -10 * breath, roll = m.headRestRoll * Math.PI / 180 + 0.023 * sin(t * 1.1) + 0.065 * x + 0.055 * arm;
       let hx = dx + 13 * x + 11 * nod, hy = dy + 12 * y + 36 * nod;
       roll -= 0.048 * nod;
+      if (!Number.isFinite(tilt) || !Number.isFinite(velocity)) {
+        tilt = roll + 0.29;
+        velocity = 0;
+      }
       velocity += ((roll + 0.29 - tilt) * 95 - velocity * 11) * dt;
       tilt += velocity * dt;
       let wind = $("#physics").checked ? (tilt - roll - 0.29) * 0.65 + 0.012 * sin(t * 2.5) : 0;

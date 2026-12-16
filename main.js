@@ -65,7 +65,8 @@ async function run(){
  function bind(key,buf){gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.enableVertexAttribArray(key);gl.vertexAttribPointer(key,2,gl.FLOAT,false,0,0)}
  let last=0,tilt=0,velocity=0,arm=0,surprise=0,gesture=2,open=0,brow=0,form=0,blink=0,wink=0
  function frame(ms){
- let t=ms/1000,dt=Math.max(0,Math.min(.04,t-last)),ease=1-Math.exp(-dt*12),age=t-start;last=t
+ // A frame timestamp may precede the click. Negative fractional powers poison the spring.
+ let t=ms/1000,dt=Math.max(0,Math.min(.04,t-last)),ease=1-Math.exp(-dt*12),age=Math.max(0,t-start);last=t
  if(demo<ms)demo=0
  let audio=demo?clamp(.34+.3*sin(t*15)+.24*sin(t*23)):0
  if(an){an.getFloatTimeDomainData(data);let sum=0;for(let v of data)sum+=v*v;audio=clamp((Math.sqrt(sum/data.length)-.008)*10)}
@@ -84,6 +85,7 @@ async function run(){
  // Keep the torso and neck on their independent breathing transform.
  let hx=dx+13*x+11*nod,hy=dy+12*y+36*nod
  roll-=.048*nod
+ if(!Number.isFinite(tilt)||!Number.isFinite(velocity)){tilt=roll+.29;velocity=0}
  velocity+=((roll+.29-tilt)*95-velocity*11)*dt;tilt+=velocity*dt
  let wind=$('#physics').checked?((tilt-roll-.29)*.65+.012*sin(t*2.5)):0
  let bones=new Map()
