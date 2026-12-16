@@ -6,10 +6,10 @@
 
 來源為 [Live2D Forge](https://github.com/pengx17/live2d-forge)，採官方 v0.1.0 Linux x86_64 CLI，已比對 SHA256SUMS。vendor 是上游 main 的 stage/k2d 模組，授權見 docs/FORGE-LICENSE.txt。
 
-- split.cjs 以 4196.png 的半身肖像為主，搭配 4197.png 的開口和 4198.png 的手勢及袖子，以本機路徑遮罩拆件並補底色。三張是扁平設定稿。這一步取代 GPU See-through 分解和雲端 NB3，PSD 沿用 Forge 的日文圖層命名。使用 prep 檢查透明肖像，保留原畫布尺寸作為 build、verify 的參照。
+- split.cjs 以 4196.png 的半身肖像及手勢為主，搭配 4197.png 的開口和 4198.png 的袖子，以本機路徑遮罩拆件並補底色。三張是扁平設定稿。這一步取代 GPU See-through 分解和雲端 NB3，PSD 沿用 Forge 的日文圖層命名。使用 prep 檢查透明肖像，保留原畫布尺寸作為 build、verify 的參照。
 - Ren-forge.k2d 是未修改的 CLI 產出。verify 僅檢驗 PSD 圖層。原生 probe 顯示 24 層、P2L 嘴型及 0 個物理設定。編譯紀錄見 build.log、verify.json。
 - docs/Ren.k2d 在 K2D1 增加 sahua 欄位和附加材質，保留原圖層與嘴型。rig.cjs 建立 9 個骨架控制點、三角網格及蒙皮權重。其他播放器可能只顯示原生圖層。此格式供本網站使用，非 Cubism moc3。
-- main.js 使用上游 parseK2DBundle 與 skinMeshVertices，以 WebGL 播放，插值原生 P2L 嘴型網格。網站擴充原畫眼周、眼皮、手腕與袖子，並加入呼吸、視線、眨眼、頭髮與袖子阻尼彈簧。眨眼使用單獨眼皮，視線以局部眼部網格位移完成。手部為套圖姿勢切換，非逐指追蹤。頭部以平面傾斜和平移為主。
+- main.js 使用上游 parseK2DBundle 與 skinMeshVertices，以 WebGL 播放，插值原生 P2L 嘴型網格。網站擴充原畫眼周、眼皮、手腕與袖子，並加入呼吸、視線、眨眼、頭髮與袖子阻尼彈簧。眨眼使用單獨眼皮，視線以局部眼部網格位移完成。手部以手肘和腕關節帶動，切換姿勢前會先放下手，非逐指追蹤。頭部以平面傾斜和平移為主。
 - 試播嘴型為無聲示範。麥克風採 Web Audio RMS 音量同步，無語音辨識或音素分析。瀏覽器需允許麥克風並支援安全來源。低解析度素材放大後，髮緣、眼周與手指可能偏軟。
 
 ## 重建

@@ -7,6 +7,7 @@ function layer(name,path,draw,hidden=false){
  let c=canvas(),g=c.getContext('2d');g.scale(S,S);g.translate(14,34)
  if(path)g.clip(new Path2D(path))
  if(draw)draw(g);else g.drawImage(pic,0,0)
+ if(name.endsWith('眉')){let d=g.getImageData(0,0,N,N),a=d.data;for(let i=0;i<a.length;i+=4)if(a[i+3])a[i+3]*=Math.min(1,Math.max(0,(181-a[i])/75));g.putImageData(d,0,0)}
  if(['首','前髪','右上まつ毛','左上まつ毛'].includes(name)){
  let d=g.getImageData(0,0,N,N),a=d.data
  for(let i=0;i<a.length;i+=4)if(a[i+3]){
@@ -44,6 +45,12 @@ layer('顔',face,g=>{
  let a=g.createRadialGradient(0,0,.4,0,0,1.38);a.addColorStop(0,col);a.addColorStop(.62,col);a.addColorStop(1,col+'00')
  g.fillStyle=a;g.fillRect(-1.4,-1.4,2.8,2.8);g.restore()
  }
+ // Clear both painted eyebrows under the independently bound brow masks.
+ for(let [x,y,w,h,col,angle] of [[199,149,22,9,'#e6b28e',-.08],[257,130,31,11,'#ffd0a9',-.29]]){
+ g.save();g.translate(x,y);g.rotate(angle);g.scale(w,h)
+ let a=g.createRadialGradient(0,0,.62,0,0,1.45);a.addColorStop(0,col);a.addColorStop(.48,col);a.addColorStop(1,col+'00')
+ g.fillStyle=a;g.fillRect(-1.5,-1.5,3,3);g.restore()
+ }
  smooth(256,209,32,10)
 })
 layer('口腔',null,g=>{g.translate(255,208);g.rotate(-.26);g.clip(new Path2D('M-26 -9 Q0 -5 26 -9 Q20 12 0 13 Q-19 12 -26 -9'));g.drawImage(mouth,1367,539,44,24,-27,-10,54,24)},true)
@@ -66,11 +73,17 @@ for(let [name,x,y] of [['inkR',204,160],['inkL',265,142]]){
  let c=createCanvas(180,90),g=c.getContext('2d')
  g.translate(90,45);g.scale(3,3);g.rotate(.287)
  g.drawImage(pic,-x,-y);g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='destination-in'
- g.translate(90,45);g.scale(name==='inkR'?58:68,31);let a=g.createRadialGradient(0,0,.62,0,0,1.12);a.addColorStop(0,'black');a.addColorStop(1,'transparent');g.fillStyle=a;g.fillRect(-3,-3,6,6)
+ g.translate(90,45);g.scale(name==='inkR'?57:66,25);let a=g.createRadialGradient(0,0,.62,0,0,1.12);a.addColorStop(0,'black');a.addColorStop(1,'transparent');g.fillStyle=a;g.fillRect(-3,-3,6,6)
  fs.writeFileSync('docs/'+name+'.png',c.toBuffer('image/png'))
 }
 {let c=createCanvas(120,42),g=c.getContext('2d');g.fillStyle='#48251e';g.fill(new Path2D('M3 13Q56 42 117 10 Q68 53 3 13'));fs.writeFileSync('docs/lid.png',c.toBuffer('image/png'))}
-for(let [n,x,y,d] of [['wave',892,871,'M16 83L16 68Q14 66 9 49L1 34Q-1 23 7 30L16 41L18 37L18 11Q20 2 26 7L27 33L30 7Q32 -1 39 4L36 33L41 10Q45 4 48 11L43 41Q53 28 58 36L49 48L40 68L40 84Z'],['peace',836,790,'M0 82L2 53Q4 29 14 29Q17 21 25 26L29 5Q31 -2 38 2L35 29L46 5Q55 0 53 9L42 36Q40 53 24 66L22 83Z']]){
- let c=createCanvas(68,94),g=c.getContext('2d');g.clip(new Path2D(d));g.drawImage(hand,-x,-y);fs.writeFileSync('docs/'+n+'.png',c.toBuffer('image/png'))
+// Anchor the drawn wrist below the palm. Straighten the short exposed forearm.
+for(const [n,x,y,path] of [
+ ['wave',35,111,'M20 119L30 95Q25 85 22 79L6 69Q3 62 11 66L25 72L8 51Q7 44 14 48L30 65L19 41Q19 34 26 40L38 62L34 40Q35 32 41 39L48 61L53 72L57 62Q62 55 64 63L61 79Q58 90 51 94L40 123Q28 132 20 119Z'],
+ ['peace',183,130,'M171 136L180 117Q172 99 179 91L179 82L173 62Q174 56 179 60Q185 69 189 84L189 60Q193 53 197 62L198 85L200 91Q208 91 205 103Q204 111 197 117L188 144Q176 146 171 136Z']
+]){
+ let c=createCanvas(300,330),g=c.getContext('2d')
+ g.translate(150,270);g.scale(3,3);g.rotate(-.32);g.translate(-x,-y);g.clip(new Path2D(path));g.drawImage(pic,0,-530)
+ fs.writeFileSync('docs/'+n+'.png',c.toBuffer('image/png'))
 }
 })()

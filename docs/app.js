@@ -2119,7 +2119,7 @@ fn fs_post_hdr(in: POut) -> PostResult {
   }
   async function run() {
     if (!gl) throw Error("\u8ACB\u555F\u7528 WebGL");
-    let { model: m, bytes, payloadBase } = parseK2DBundle(await (await fetch("Ren.k2d")).arrayBuffer()), r = m.sahua, palette = Object.keys(r.bones);
+    let { model: m, bytes, payloadBase } = parseK2DBundle(await (await fetch("Ren.k2d?v=2")).arrayBuffer()), r = m.sahua, palette = Object.keys(r.bones);
     const prog = gl.createProgram();
     for (let [type, src] of [[gl.VERTEX_SHADER, "attribute vec2 pos,uv; varying vec2 v; void main(){v=uv;gl_Position=vec4((pos-vec2(775.,798.))/vec2(724.,-724.),0.,1.);}"], [gl.FRAGMENT_SHADER, "precision mediump float;varying vec2 v; uniform sampler2D tex;uniform float alpha;void main(){vec4 col=texture2D(tex,v);gl_FragColor=alpha<0.?vec4(0.04,0.5,0.4,0.6):col*alpha;}"]]) {
       let s = gl.createShader(type);
@@ -2178,7 +2178,7 @@ fn fs_post_hdr(in: POut) -> PostResult {
       gl.enableVertexAttribArray(key);
       gl.vertexAttribPointer(key, 2, gl.FLOAT, false, 0, 0);
     }
-    let last = 0, tilt = 0, velocity = 0, arm = 0, gesture = 2, open = 0, brow = 0, form = 0, blink = 0, wink = 0;
+    let last = 0, tilt = 0, velocity = 0, arm = 0, surprise = 0, gesture = 2, open = 0, brow = 0, form = 0, blink = 0, wink = 0;
     function frame(ms) {
       let t = ms / 1e3, dt = Math.min(0.04, t - last), ease = 1 - Math.exp(-dt * 12), age = t - start;
       last = t;
@@ -2200,8 +2200,11 @@ fn fs_post_hdr(in: POut) -> PostResult {
       blink = mix(blink, face === 1 || face === 4 ? 1 : 0, ease);
       wink = mix(wink, face === 5 ? 1 : 0, ease);
       let a = demo || an ? mouth : open, shut = Math.max(blink, clamp2(1 - Math.abs(t % 3.85 - 2.2) / 0.12)), nod = pose === 1 && age < 1.6 ? sin(age * 3.927) ** 2 : 0;
-      if (pose > 1) gesture = pose;
-      arm = mix(arm, pose > 1 ? 1 : 0, 1 - Math.exp(-dt * 7));
+      surprise = mix(surprise, face === 3 ? 1 : 0, ease);
+      if (pose > 1 && arm < 0.03) gesture = pose;
+      let target = pose === gesture ? 1 : 0;
+      arm += Math.sign(target - arm) * Math.min(Math.abs(target - arm), dt * 2.15);
+      let raise = arm * arm * (3 - 2 * arm);
       let breath = sin(t * 1.65), dx = 7 * sin(t * 0.83) + x * 10, dy = -10 * breath, roll = m.headRestRoll * Math.PI / 180 + 0.023 * sin(t * 1.1) + 0.065 * x + 0.066 * nod + 0.055 * arm;
       let hx = dx + 13 * x, hy = dy + 12 * y + 26 * nod;
       velocity += ((roll + 0.29 - tilt) * 95 - velocity * 11) * dt;
@@ -2220,24 +2223,32 @@ fn fs_post_hdr(in: POut) -> PostResult {
       bone("hair", hx + (rx - cx) * (cos(roll) - 1) - (ry - cy) * sin(roll), hy + (rx - cx) * sin(roll) + (ry - cy) * (cos(roll) - 1), roll + wind);
       bone("shoulder", dx - 14 * arm, dy - 12 * arm, arm * 0.026);
       bone("left", dx, dy, wind * 0.35);
-      let wave = gesture === 2 ? sin(age * 6) * arm : 0;
-      bone("elbow", dx, 490 * (1 - arm), 0);
-      bone("wrist", dx + wave * 64 + arm * 36, 820 * (1 - arm) + dy + sin(t * 3) * 5, 0.28 * wave - 0.1);
+      let wave = gesture === 2 ? sin(age * 4.6) * raise : 0;
+      let theta = -0.57 * (1 - raise) + raise * (gesture === 2 ? 0.086 : 0.155) + wave * 0.056;
+      let [ex, ey] = r.bones.elbow, [wx, wy] = r.bones.wrist;
+      let lift = 515 * (1 - raise) + dy * 0.65;
+      bone("elbow", dx, lift, theta);
+      bone("wrist", dx + (wx - ex) * (cos(theta) - 1) - (wy - ey) * sin(theta), lift + (wx - ex) * sin(theta) + (wy - ey) * (cos(theta) - 1), theta + 0.22 + 0.15 * wave);
       gl.clear(gl.COLOR_BUFFER_BIT);
       for (let l of parts) {
         let n = l.name, alpha = 1, work = l.work;
         if ((n === "wave" || n === "peace") && n !== (gesture === 2 ? "wave" : "peace")) continue;
-        if (arm < 8e-3 && ["sleeve", "wave", "peace"].includes(n)) continue;
+        if (arm < 1e-3 && ["sleeve", "wave", "peace"].includes(n)) continue;
         if (/白目|瞳|まつ毛|まぶた/.test(n)) continue;
         let closed = Math.max(shut, n.endsWith("R") ? wink : 0);
         if (l.grid) {
           let { axes, cells, opacity: o } = l.grid;
           alpha = interp(o.k, a, (i) => o.v[i]);
           if (!alpha) continue;
-          for (let i = 0; i < work.length; i++) work[i] = l.v[i] + (face === 3 ? l.round[i] * 0.05 : 0) + m.p2lMouth.qScale * interp(axes[0].k, a, (j) => interp(axes[1].k, form, (k) => cells.get(j + "," + k)[i]));
+          for (let i = 0; i < work.length; i++) work[i] = l.v[i] + surprise * l.round[i] * 0.05 + m.p2lMouth.qScale * interp(axes[0].k, a, (j) => interp(axes[1].k, form, (k) => cells.get(j + "," + k)[i]));
+          for (let i = 0; i < work.length; i += 2) {
+            work[i] = 830 + (work[i] - 830) * (1.06 + 0.16 * surprise);
+            work[i + 1] = 720 + (work[i + 1] - 720) * (1.04 + 0.19 * surprise) + 10 + surprise * (6 + 18 * Math.min(1, ((work[i] - 830) / 70) ** 2));
+          }
         } else for (let i = 0; i < work.length; i += 2) {
           let u = l.v[i], v = l.v[i + 1], side = n.endsWith("R") ? -1 : 1;
           if (n.startsWith("ink")) {
+            v = 541 + (v - 541) * (1 + Math.max(0, -brow - 10) * 0.021);
             let f = Math.exp(-(((u - l.x - 90) / 34) ** 2 + ((v - 541) / 15) ** 2));
             u += x * 12 * f;
             v += y * 5 * f;
@@ -2248,10 +2259,11 @@ fn fs_post_hdr(in: POut) -> PostResult {
             alpha = closed;
             v -= blink * form * 32 * Math.sin(Math.PI * (u - l.x) / l.w);
           }
-          if (n.startsWith("\u7709")) v += brow * 0.68 + side * (u - l.x - l.w / 2) * Math.min(0, form) * 0.13;
-          if (n === "\u8155R") u += 28 * arm * clamp2((u - 290) / 120) + 14;
+          if (n.startsWith("\u7709")) v += brow * 0.6 + side * (u - l.x - l.w / 2) * Math.min(0, form) * 0.13 + surprise * side * (u - l.x - l.w / 2) * 0.24;
+          if (n === "\u8155R") u += 14 + raise * clamp2((v - 1090) / 390) * Math.max(0, 365 - u) * 0.42;
           if (n === "\u4E0A\u8863" && u < 480) u -= 16 * (480 - u) / 100;
           if (n === "\u524D\u9AEA") u += wind * 95 * sin(u * 0.035) * clamp2((v - 310) / 140);
+          if (n === "\u8155R" || n === "\u4E0A\u8863" || n === "\u81552L") v += Math.max(0, v - 1440) * 0.29;
           work[i] = u;
           work[i + 1] = v;
         }

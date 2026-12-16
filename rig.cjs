@@ -1,7 +1,7 @@
 const fs=require('fs'),b=fs.readFileSync('Ren-forge.k2d'),i=b.readUInt32LE(4)+8,m=JSON.parse(b.toString('utf8',8,i)),f=m.curves.face
-const bones={root:[768,1536],chest:[800,1160],neck:[900,986],head:[f.chinX,f.y0+f.R.length],hair:[885,263],shoulder:[365,1130],elbow:[236,1520],wrist:[260,1045],left:[1365,1100]}
+const bones={root:[768,1536],chest:[800,1160],neck:[900,986],head:[f.chinX,f.y0+f.R.length],hair:[885,263],shoulder:[365,1130],elbow:[255,1570],wrist:[316,1105],left:[1365,1100]}
 const extra=[b.subarray(i)],parts=[]
-for(let [name,x,y,w,h] of [['wave',158,756,270,377],['peace',220,757,270,377],['sleeve',165,1005,202,580],['inkR',646,496,180,90],['inkL',838,496,180,90],['lidR',683,526,107,42],['lidL',867,526,120,42]]){
+for(let [name,x,y,w,h] of [['wave',31,592,570,627],['peace',31,592,570,627],['sleeve',128,1065,350,620],['inkR',646,496,180,90],['inkL',838,496,180,90],['lidR',683,526,107,42],['lidL',867,526,120,42]]){
  let png=fs.readFileSync('docs/'+(name.startsWith('lid')?'lid':name)+'.png')
  parts.push({name,x,y,w,h,off:extra.reduce((a,v)=>a+v.length,0),len:png.length});extra.push(png)
 }
@@ -18,7 +18,7 @@ for(let l of m.layers.concat(parts)){
  if(n==='上衣'){a='root';d='chest';r=(1540-Y)/440}
  if(n.startsWith('腕')){a='chest';d=n.endsWith('R')?'shoulder':'left';r=t}
  if(n==='前髪'){d='hair';r=t*t}
- if(n==='sleeve'){a='wrist';d='elbow';r=Math.max(0,(t-.2)/.8)}
+ if(n==='sleeve'){a='elbow'}
  if(n==='wave'||n==='peace')a='wrist'
  let q=Math.max(0,Math.min(255,Math.round(255*r))),p=255-q
  let A=Object.keys(bones).indexOf(a),D=Object.keys(bones).indexOf(d)
