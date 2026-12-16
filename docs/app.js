@@ -2119,7 +2119,7 @@ fn fs_post_hdr(in: POut) -> PostResult {
   }
   async function run() {
     if (!gl) throw Error("\u8ACB\u555F\u7528 WebGL");
-    let { model: m, bytes, payloadBase } = parseK2DBundle(await (await fetch("Ren.k2d?v=2")).arrayBuffer()), r = m.sahua, palette = Object.keys(r.bones);
+    let { model: m, bytes, payloadBase } = parseK2DBundle(await (await fetch("Ren.k2d?v=3")).arrayBuffer()), r = m.sahua, palette = Object.keys(r.bones);
     const prog = gl.createProgram();
     for (let [type, src] of [[gl.VERTEX_SHADER, "attribute vec2 pos,uv; varying vec2 v; void main(){v=uv;gl_Position=vec4((pos-vec2(775.,798.))/vec2(724.,-724.),0.,1.);}"], [gl.FRAGMENT_SHADER, "precision mediump float;varying vec2 v; uniform sampler2D tex;uniform float alpha;void main(){vec4 col=texture2D(tex,v);gl_FragColor=alpha<0.?vec4(0.04,0.5,0.4,0.6):col*alpha;}"]]) {
       let s = gl.createShader(type);
@@ -2135,6 +2135,13 @@ fn fs_post_hdr(in: POut) -> PostResult {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     const loc = gl.getUniformLocation(prog, "alpha");
     let parts = m.layers.concat(r.parts);
+    const resize = () => {
+      let res = Math.min(2048, Math.max(1152, Math.ceil(c.clientWidth * devicePixelRatio * 1.12)));
+      if (res !== c.width) c.width = c.height = res;
+      gl.viewport(0, 0, res, res);
+    };
+    new ResizeObserver(resize).observe(c);
+    resize();
     await Promise.all(parts.map(async (l) => {
       let im = await createImageBitmap(new Blob([bytes.slice(payloadBase + l.off, payloadBase + l.off + l.len)]), { premultiplyAlpha: "premultiply" });
       let tex = l.tex = gl.createTexture();
@@ -2199,14 +2206,14 @@ fn fs_post_hdr(in: POut) -> PostResult {
       brow = mix(brow, [0, -9, 8, -22, 4, -4][face], ease);
       blink = mix(blink, face === 1 || face === 4 ? 1 : 0, ease);
       wink = mix(wink, face === 5 ? 1 : 0, ease);
-      let a = demo || an ? mouth : open, shut = Math.max(blink, clamp2(1 - Math.abs(t % 3.85 - 2.2) / 0.12)), nod = pose === 1 && age < 1.6 ? sin(age * 3.927) ** 2 : 0;
+      let a = demo || an ? mouth : open, shut = Math.max(blink, clamp2(1 - Math.abs(t % 3.85 - 2.2) / 0.12)), nod = pose === 1 && age < 1.18 ? sin(Math.PI * Math.pow(age / 1.18, 0.84)) ** 2 : 0;
       surprise = mix(surprise, face === 3 ? 1 : 0, ease);
       if (pose > 1 && arm < 0.03) gesture = pose;
       let target = pose === gesture ? 1 : 0;
       arm += Math.sign(target - arm) * Math.min(Math.abs(target - arm), dt * 2.15);
       let raise = arm * arm * (3 - 2 * arm);
-      let breath = sin(t * 1.65), dx = 7 * sin(t * 0.83) + x * 10, dy = -10 * breath, roll = m.headRestRoll * Math.PI / 180 + 0.023 * sin(t * 1.1) + 0.065 * x + 0.066 * nod + 0.055 * arm;
-      let hx = dx + 13 * x, hy = dy + 12 * y + 26 * nod;
+      let breath = sin(t * 1.65), dx = 7 * sin(t * 0.83) + x * 10, dy = -10 * breath, roll = m.headRestRoll * Math.PI / 180 + 0.023 * sin(t * 1.1) + 0.065 * x + 0.055 * arm;
+      let hx = dx + 13 * x, hy = dy + 12 * y;
       velocity += ((roll + 0.29 - tilt) * 95 - velocity * 11) * dt;
       tilt += velocity * dt;
       let wind = $("#physics").checked ? (tilt - roll - 0.29) * 0.65 + 0.012 * sin(t * 2.5) : 0;
@@ -2217,18 +2224,20 @@ fn fs_post_hdr(in: POut) -> PostResult {
       }
       bone("root");
       bone("chest", dx, dy);
-      bone("neck", hx, hy);
+      bone("neck", dx, dy);
       bone("head", hx, hy, roll);
       let [cx, cy] = r.bones.head, [rx, ry] = r.bones.hair;
       bone("hair", hx + (rx - cx) * (cos(roll) - 1) - (ry - cy) * sin(roll), hy + (rx - cx) * sin(roll) + (ry - cy) * (cos(roll) - 1), roll + wind);
       bone("shoulder", dx - 14 * arm, dy - 12 * arm, arm * 0.026);
       bone("left", dx, dy, wind * 0.35);
-      let wave = gesture === 2 ? sin(age * 4.6) * raise : 0;
-      let theta = -0.57 * (1 - raise) + raise * (gesture === 2 ? 0.086 : 0.155) + wave * 0.056;
+      let wave = gesture === 2 ? sin(age * 5.1) * raise * clamp2((age - 0.42) * 3) : 0;
+      let theta = 1.54 * (1 - raise) + raise * (gesture === 2 ? 0.065 : 0.116) + wave * 0.048;
       let [ex, ey] = r.bones.elbow, [wx, wy] = r.bones.wrist;
-      let lift = 515 * (1 - raise) + dy * 0.65;
+      let lift = dy * 0.65 + 205 * (1 - raise);
       bone("elbow", dx, lift, theta);
-      bone("wrist", dx + (wx - ex) * (cos(theta) - 1) - (wy - ey) * sin(theta), lift + (wx - ex) * sin(theta) + (wy - ey) * (cos(theta) - 1), theta + 0.22 + 0.15 * wave);
+      const rotatePoint = (x2, y2) => [dx + (x2 - ex) * (cos(theta) - 1) - (y2 - ey) * sin(theta), lift + (x2 - ex) * sin(theta) + (y2 - ey) * (cos(theta) - 1)];
+      bone("wrist", ...rotatePoint(wx, wy), theta);
+      bone("palm", ...rotatePoint(...r.bones.palm), theta - 0.15 + 0.168 * wave);
       gl.clear(gl.COLOR_BUFFER_BIT);
       for (let l of parts) {
         let n = l.name, alpha = 1, work = l.work;
@@ -2238,7 +2247,7 @@ fn fs_post_hdr(in: POut) -> PostResult {
         let closed = Math.max(shut, n.endsWith("R") ? wink : 0);
         if (l.grid) {
           let { axes, cells, opacity: o } = l.grid;
-          alpha = interp(o.k, a, (i) => o.v[i]);
+          alpha = (1 - surprise) * interp(o.k, a, (i) => o.v[i]);
           if (!alpha) continue;
           for (let i = 0; i < work.length; i++) work[i] = l.v[i] + surprise * l.round[i] * 0.05 + m.p2lMouth.qScale * interp(axes[0].k, a, (j) => interp(axes[1].k, form, (k) => cells.get(j + "," + k)[i]));
           for (let i = 0; i < work.length; i += 2) {
@@ -2247,25 +2256,37 @@ fn fs_post_hdr(in: POut) -> PostResult {
           }
         } else for (let i = 0; i < work.length; i += 2) {
           let u = l.v[i], v = l.v[i + 1], side = n.endsWith("R") ? -1 : 1;
-          if (n.startsWith("ink")) {
-            v = 541 + (v - 541) * (1 + Math.max(0, -brow - 10) * 0.021);
+          if (n === "gasp") {
+            alpha = surprise;
+            v = 733 + (v - 733) * (an || demo ? 0.18 + 1.22 * a : 1);
+          }
+          if (n.startsWith("ink") || n.startsWith("wide")) {
             let f = Math.exp(-(((u - l.x - 90) / 34) ** 2 + ((v - 541) / 15) ** 2));
             u += x * 12 * f;
             v += y * 5 * f;
             v = mix(v, 546, closed);
-            alpha = 1 - closed * closed;
+            alpha = (1 - closed * closed) * (n.startsWith("wide") ? surprise : 1 - surprise);
           }
           if (n.startsWith("lid")) {
             alpha = closed;
             v -= blink * form * 32 * Math.sin(Math.PI * (u - l.x) / l.w);
           }
-          if (n.startsWith("\u7709")) v += brow * 0.6 + side * (u - l.x - l.w / 2) * Math.min(0, form) * 0.13 + surprise * side * (u - l.x - l.w / 2) * 0.24;
+          if (n.startsWith("\u7709")) v += brow * 0.86 + side * (u - l.x - l.w / 2) * Math.min(0, form) * 0.13 + surprise * side * (u - l.x - l.w / 2) * 0.31;
           if (n === "\u8155R") u += 14 + raise * clamp2((v - 1090) / 390) * Math.max(0, 365 - u) * 0.42;
           if (n === "\u4E0A\u8863" && u < 480) u -= 16 * (480 - u) / 100;
           if (n === "\u524D\u9AEA") u += wind * 95 * sin(u * 0.035) * clamp2((v - 310) / 140);
           if (n === "\u8155R" || n === "\u4E0A\u8863" || n === "\u81552L") v += Math.max(0, v - 1440) * 0.29;
           work[i] = u;
           work[i + 1] = v;
+        }
+        if (nod > 0 && !/^(首|上衣|腕|wave|peace|sleeve)/.test(n)) {
+          const pitch = nod * 0.38, anchor = 532, ear = n.includes("\u8033");
+          for (let i = 0; i < work.length; i += 2) {
+            let u = work[i], v = work[i + 1], z = ear ? 0 : Math.max(0, 1 - ((u - 838) / 320) ** 2 - ((v - 495) / 455) ** 2);
+            let depth = 208 * z + 55 * clamp2((v - 535) / 300) + (n === "\u9F3B" ? 12 : 0);
+            work[i + 1] = anchor + (v - anchor) * cos(pitch) + depth * sin(pitch);
+            work[i] = u - 15 * nod * z;
+          }
         }
         skinMeshVertices2(work, l.weights, palette, bones, l.out, l.cache);
         gl.bindTexture(gl.TEXTURE_2D, l.tex);
@@ -2280,7 +2301,7 @@ fn fs_post_hdr(in: POut) -> PostResult {
           gl.drawElements(gl.LINE_STRIP, l.idx.length, gl.UNSIGNED_SHORT, 0);
         }
       }
-      c.dataset.frame = JSON.stringify([face, pose, a, x, y, arm, wind, shut, dy]);
+      c.dataset.frame = JSON.stringify([face, pose, a, x, y, arm, wind, shut, dy, nod]);
       requestAnimationFrame(frame);
     }
     frame(performance.now());

@@ -1,12 +1,12 @@
 const {createCanvas,loadImage,Path2D}=require('@napi-rs/canvas'),{writePsdBuffer}=require('ag-psd'),fs=require('fs')
 require('ag-psd').initializeCanvas(createCanvas)
 ;(async()=>{
-let [pic,mouth,hand]=await Promise.all([4196,4197,4198].map(i=>loadImage((process.argv[2]||'../upload')+'/'+i+'.png')))
+let [pic,mouth,hand,shock]=await Promise.all(['art/baseHD.png',(process.argv[2]||'../upload')+'/4197.png','art/poses.png','art/exprHD.png'].map(i=>loadImage(i)))
 let S=3,N=1536,canvas=()=>createCanvas(N,N),flat=canvas(),children=[]
 function layer(name,path,draw,hidden=false){
  let c=canvas(),g=c.getContext('2d');g.scale(S,S);g.translate(14,34)
  if(path)g.clip(new Path2D(path))
- if(draw)draw(g);else g.drawImage(pic,0,0)
+ if(draw)draw(g);else g.drawImage(pic,0,0,490,483)
  if(name.endsWith('眉')){let d=g.getImageData(0,0,N,N),a=d.data;for(let i=0;i<a.length;i+=4)if(a[i+3])a[i+3]*=Math.min(1,Math.max(0,(181-a[i])/75));g.putImageData(d,0,0)}
  if(['首','前髪','右上まつ毛','左上まつ毛'].includes(name)){
  let d=g.getImageData(0,0,N,N),a=d.data
@@ -21,7 +21,7 @@ function layer(name,path,draw,hidden=false){
  children.push({name,hidden,imageData:g.getImageData(0,0,N,N)})
 }
 const neck='M252 211L322 153L342 167Q351 225 371 251Q362 301 336 333Q261 368 245 325L250 254Z'
-layer('首',neck,g=>{g.fillStyle='#f3bd99';g.fillRect(180,110,200,250);g.save();g.clip(new Path2D('M242 248L329 173L342 166L380 257L330 350L249 348L255 265Z'));g.drawImage(pic,0,0);g.restore()})
+layer('首',neck,g=>{g.fillStyle='#f3bd99';g.fillRect(180,110,200,250);g.save();g.clip(new Path2D('M242 248L329 173L342 166L380 257L330 350L249 348L255 265Z'));g.drawImage(pic,0,0,490,483);g.restore()})
 layer('上衣','M112 324 Q119 317 195 295 L255 264 L263 285 L255 309 Q252 354 309 340 Q352 326 370 251 L360 227 Q374 227 379 238 L404 262 L440 279 L440 478 H118 Z')
 layer('腕','M10 478 L18 456 Q19 450 37 439 Q42 435 46 405 L61 402 Q62 387 82 362 Q103 314 119 322 Q108 335 113 373 L129 478Z')
 layer('腕2','M423 272L483 295L488 400L478 454L460 457L451 478H422Z')
@@ -29,7 +29,7 @@ layer('左耳','M315 120 Q342 93 352 129 Q356 147 339 169 L321 172Z')
 const face='M174 135L178 153Q184 161 193 190Q204 218 225 234L247 254Q256 259 279 249Q292 242 324 207Q332 198 332 159L326 130L312 71L218 47L172 91Z'
 let eyes=[['右',204,160,16,5.8],['左',265,142,18,6.2]]
 layer('顔',face,g=>{
- g.drawImage(pic,0,0)
+ g.drawImage(pic,0,0,490,483)
  function smooth(x,y,w,h){
  let d=g.getImageData(0,0,N,N),a=d.data
  for(let i=-w*S;i<=w*S;i++){
@@ -59,31 +59,44 @@ layer('鼻','M220 168L238 158L258 189L238 202L223 198Z')
 for(let [side,x,y,w,h] of eyes){
  const eye=(n,f)=>layer(side+n,null,g=>{g.translate(x,y);g.rotate(-.26);f(g)})
  eye('白目',g=>{g.beginPath();g.ellipse(0,0,w,h,0,0,7);g.fillStyle='#f8ebe2';g.fill()})
- eye('瞳',g=>{g.beginPath();g.ellipse(0,0,6,h,0,0,7);g.clip();g.rotate(.26);g.drawImage(pic,-x,-y)})
- eye('上まつ毛',g=>{g.clip(new Path2D('M-18 2Q-8 -14 18 -3L15 -1Q0 -7 -18 4Z'));g.rotate(.26);g.drawImage(pic,-x,-y)})
+ eye('瞳',g=>{g.beginPath();g.ellipse(0,0,6,h,0,0,7);g.clip();g.rotate(.26);g.drawImage(pic,-x,-y,490,483)})
+ eye('上まつ毛',g=>{g.clip(new Path2D('M-18 2Q-8 -14 18 -3L15 -1Q0 -7 -18 4Z'));g.rotate(.26);g.drawImage(pic,-x,-y,490,483)})
  layer(side+'眉',side==='右'?'M177 151Q193 137 211 145L220 152L203 150L180 158Z':'M226 136Q261 108 289 125L265 127L233 143Z')
 }
 layer('前髪','M178 157L166 135L164 147L157 119L156 130L149 99L146 111L154 78L162 67L151 73L167 54L166 44L181 42L189 26L204 20L222 6L216 14L257 3L246 8L268 4L310 17L301 17L338 43L326 40L349 69L343 67L353 90L348 84L351 119Q338 100 326 126L324 145L309 110L288 90L268 81L277 97L254 86L264 100L228 82Q241 103 253 101L234 103L240 111L216 107L225 115L199 99L211 115L191 96L176 104Q170 119 178 157Z')
 fs.writeFileSync('portrait.png',flat.toBuffer('image/png'))
 fs.writeFileSync('Ren.psd',writePsdBuffer({width:N,height:N,children,imageData:flat.getContext('2d').getImageData(0,0,N,N)},{trimImageData:true}))
-{let c=createCanvas(46,112),g=c.getContext("2d");g.translate(46,112);g.rotate(Math.PI);g.clip(new Path2D("M7 108L8 98L12 88L17 15Q18 0 45 9L38 84L36 105Q15 102 7 108"));g.drawImage(hand,-623,-898);fs.writeFileSync("docs/sleeve.png",c.toBuffer("image/png"))}
 // Hand variants share one wrist in local space
 
 for(let [name,x,y] of [['inkR',204,160],['inkL',265,142]]){
  let c=createCanvas(180,90),g=c.getContext('2d')
  g.translate(90,45);g.scale(3,3);g.rotate(.287)
- g.drawImage(pic,-x,-y);g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='destination-in'
+ g.drawImage(pic,-x,-y,490,483);g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='destination-in'
  g.translate(90,45);g.scale(name==='inkR'?57:66,25);let a=g.createRadialGradient(0,0,.62,0,0,1.12);a.addColorStop(0,'black');a.addColorStop(1,'transparent');g.fillStyle=a;g.fillRect(-3,-3,6,6)
  fs.writeFileSync('docs/'+name+'.png',c.toBuffer('image/png'))
 }
 {let c=createCanvas(120,42),g=c.getContext('2d');g.fillStyle='#48251e';g.fill(new Path2D('M3 13Q56 42 117 10 Q68 53 3 13'));fs.writeFileSync('docs/lid.png',c.toBuffer('image/png'))}
-// Anchor the drawn wrist below the palm. Straighten the short exposed forearm.
-for(const [n,x,y,path] of [
- ['wave',35,111,'M20 119L30 95Q25 85 22 79L6 69Q3 62 11 66L25 72L8 51Q7 44 14 48L30 65L19 41Q19 34 26 40L38 62L34 40Q35 32 41 39L48 61L53 72L57 62Q62 55 64 63L61 79Q58 90 51 94L40 123Q28 132 20 119Z'],
- ['peace',183,130,'M171 136L180 117Q172 99 179 91L179 82L173 62Q174 56 179 60Q185 69 189 84L189 60Q193 53 197 62L198 85L200 91Q208 91 205 103Q204 111 197 117L188 144Q176 146 171 136Z']
-]){
- let c=createCanvas(300,330),g=c.getContext('2d')
- g.translate(150,270);g.scale(3,3);g.rotate(-.32);g.translate(-x,-y);g.clip(new Path2D(path));g.drawImage(pic,0,-530)
- fs.writeFileSync('docs/'+n+'.png',c.toBuffer('image/png'))
+
+for(const [name,x,y,w,h] of [['wave',16,124,390,570],['peace',450,124,260,570],['sleeve',773,109,350,810]]){
+ let c=createCanvas(w,h),g=c.getContext('2d');g.drawImage(hand,-x,-y)
+ if(name==='sleeve'){
+ // Cut away the back edge to allow the wrist to go inside the cuff
+ g.globalCompositeOperation='destination-out'
+ g.fill(new Path2D('M94 0H294V36L278 32Q250 63 124 28L100 29Z'))
+ }
+ fs.writeFileSync('docs/'+name+'.png',c.toBuffer('image/png'))
+}
+for(const [name,x,y,w,h] of [['wideR',141,304,96,65],['wideL',264,269,102,64],['gasp',230,408,94,53]]){
+ let c=createCanvas(w,h),g=c.getContext('2d');g.translate(w/2,h/2);g.rotate(.28);g.drawImage(shock,-x,-y)
+ g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='destination-in';g.translate(w/2,h/2);g.scale(w/2,h/2)
+ let a=g.createRadialGradient(0,0,.73,0,0,1);a.addColorStop(0,'black');a.addColorStop(1,'transparent');g.fillStyle=a;g.fillRect(-1,-1,2,2)
+ // Preserve ink and sclera while matching surrounding skin to the base face.
+ let patch=g.getImageData(0,0,w,h),pix=patch.data
+ for(let i=0;i<pix.length;i+=4){
+ let skin=Math.min(1,Math.max(0,(pix[i]-202)/40))*Math.min(1,Math.max(0,(pix[i+1]-161)/34))*Math.min(1,Math.max(0,(pix[i]-pix[i+2]-14)/22))
+ pix[i+3]*=1-.95*skin
+ }
+ g.putImageData(patch,0,0)
+ fs.writeFileSync('docs/'+name+'.png',c.toBuffer('image/png'))
 }
 })()
